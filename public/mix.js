@@ -25,7 +25,9 @@ function sync(n){$('#duration').value=n;$('#seconds').value=n;$('#clock').value=
 $('#duration').oninput=e=>sync(+e.target.value);$('#seconds').oninput=()=>{const n=seconds();$('#duration').value=n;$('#clock').value=fmt(n)};$('#seconds').onchange=()=>sync(seconds());
 styles.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v.name;b.setAttribute('aria-pressed',i===0);b.onclick=()=>{style=i;[...$('#modes').children].forEach((el,k)=>el.setAttribute('aria-pressed',k===i));$('#mixTip').textContent=v.tip};$('#modes').append(b)});
 $('#mixTip').textContent=styles[0].tip;sticker($('#previewSticker'),0);
-function enable(active){window.mixActive=active;for(const el of document.querySelectorAll('#modes button,.timing input'))el.disabled=active;$('#generate').textContent=active?'■　结束本场':'♫　生成发癫时刻';idle()}
+const recordMoment=$('#recordMoment');
+recordMoment.checked=false;
+function enable(active){recordMoment.disabled=active;if(!active)recordMoment.checked=false;window.mixActive=active;for(const el of document.querySelectorAll('#modes button,.timing input'))el.disabled=active;$('#generate').textContent=active?'■　结束本场':'♫　生成发癫时刻';idle()}
 function finish(message){const s=session;session=null;film.stop();dropSticker();if(s){clearInterval(s.timer);s.gate?.disconnect();for(const src of s.sources){try{src.stop()}catch{}}for(const node of s.nodes)node.disconnect();enable(false);$('#clock').value=message||fmt(seconds())}}
 window.endMix=()=>finish();window.mixMute=()=>{if(session?.volume)session.volume.gain.setTargetAtTime(muted?0:.68,ctx.currentTime,.008)};
 async function buffer(id){if(!cache.has(id)){cache.set(id,(async()=>{const r=await fetch(file(id,'mp3'));if(!r.ok)throw Error('音频加载失败');return ctx.decodeAudioData(await r.arrayBuffer())})().catch(e=>{cache.delete(id);throw e}))}return cache.get(id)}
@@ -48,12 +50,12 @@ function beat(s){const {beat:b}=s.config,n=s.n++,t=s.next;const side=n%2?-.76:.7
 function tick(s){if(s!==session)return;const now=ctx.currentTime;if(now>=s.end){finish('放送完毕 · '+fmt(s.duration));return}
  while(s.next<now+.19&&s.next<s.end)beat(s);
  while(s.visuals.length&&s.visuals[0].t<=now){const v=s.visuals.shift();if(v.idx!==undefined)announce(v.idx);else{const x=catalog.find(x=>x.id===v.id);$('#mainpic').src=file(x.id,'webp');$('#tag').textContent=x.name;burst(x)}}$('#clock').value='剩余 '+fmt(Math.min(s.duration,Math.ceil(s.end-now)))}
-async function start(){if(session){clearShow();return}clearShow();const duration=seconds();sync(duration);
- if(!duration){film.start(null,null,styles[style].name,phrases,file);announce(nextPhrase());film.silentEnd();$('#clock').value='0:00 · 无声表情包';return}
+async function start(){if(session){clearShow();return}const recording=recordMoment.checked;clearShow();const duration=seconds();sync(duration);
+ if(!duration){recordMoment.checked=false;if(recording)film.start(null,null,styles[style].name,phrases,file);announce(nextPhrase());if(recording)film.silentEnd();$('#clock').value='0:00 · 无声表情包';return}
  const config=styles[style],ids=[...config.pool];for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
  const s={config,duration,ids:ids.slice(0,9),sources:new Set(),nodes:[],n:0,visuals:[],phraseEvery:Math.max(2,Math.round(4.2/config.beat))};session=s;enable(true);$('#clock').value='调音中…';
  try{ctx??=new AudioContext();await ctx.resume();const keys=[...s.ids,...phrases.map((_,i)=>'phrase-'+i)];const bufs=await Promise.all(keys.map(buffer));if(session!==s)return;
- s.bank=new Map(keys.map((key,i)=>[key,bufs[i]]));chain(s);film.start(ctx,s.gate,s.config.name,phrases,file);s.next=ctx.currentTime+.06;s.end=s.next+duration;s.gate.gain.setValueAtTime(1,s.end-.025);s.gate.gain.linearRampToValueAtTime(0,s.end);
+ s.bank=new Map(keys.map((key,i)=>[key,bufs[i]]));chain(s);if(recording)film.start(ctx,s.gate,s.config.name,phrases,file);s.next=ctx.currentTime+.06;s.end=s.next+duration;s.gate.gain.setValueAtTime(1,s.end-.025);s.gate.gain.linearRampToValueAtTime(0,s.end);
  tick(s);s.timer=setInterval(()=>tick(s),50)
  }catch{if(session===s)finish('音频加载失败，点按重试')}}
 $('#generate').onclick=start;

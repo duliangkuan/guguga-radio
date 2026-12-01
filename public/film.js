@@ -28,9 +28,9 @@ const film=(()=>{
  const rec=new MediaRecorder(s.stream,{mimeType:type,videoBitsPerSecond:2200000});s.rec=rec;
  rec.ondataavailable=e=>{if(e.data.size)s.chunks.push(e.data)};
  rec.onstop=()=>{cleanup(s);if(order!==serial||s.failed)return;current=null;const blob=new Blob(s.chunks,{type:rec.mimeType});if(!blob.size){state.textContent='未生成视频，请重新开一场';button.disabled=!saved;return}
- if(saved)URL.revokeObjectURL(saved.url);const ext=rec.mimeType.includes('mp4')?'mp4':'webm';saved={url:URL.createObjectURL(blob),name:'发癫时刻-'+title+'-'+Date.now()+'.'+ext};button.disabled=false;state.textContent='本场视频已就绪 · '+ext.toUpperCase();if(s.queued)save()};
+ if(saved)URL.revokeObjectURL(saved.url);const ext=rec.mimeType.includes('mp4')?'mp4':'webm';saved={url:URL.createObjectURL(blob),name:'发癫时刻-'+title+'-'+Date.now()+'.'+ext};button.disabled=false;button.textContent='↓ 导出最近录制';state.textContent='视频已就绪 · '+ext.toUpperCase();if(s.queued)save()};
  rec.onerror=()=>{s.failed=true;cleanup(s);if(order===serial){current=null;state.textContent='录制失败，请重新开一场';button.disabled=!saved}};
- rec.start(1000);current=s;button.disabled=false;state.textContent='正在保存本场画面与混音';let last=0;const loop=now=>{if(now-last>=38){paint(s);last=now}s.raf=requestAnimationFrame(loop)};s.raf=requestAnimationFrame(loop);
+ rec.start(1000);current=s;button.textContent='↓ 导出本场视频';button.disabled=false;state.textContent='正在保存本场画面与混音';let last=0;const loop=now=>{if(now-last>=38){paint(s);last=now}s.raf=requestAnimationFrame(loop)};s.raf=requestAnimationFrame(loop);
  }catch{if(s)cleanup(s);current=null;button.disabled=!saved;state.textContent='当前浏览器无法录制，请用新版 Edge、Chrome 或 Safari'}}
  function stop(){const s=current;if(!s||s.rec.state==='inactive')return;cancelAnimationFrame(s.raf);clearTimeout(s.timer);s.rec.stop()}
  function pad(sound){const s=current;if(!s?.ctx||s.rec.state!=='recording')return;const node=s.ctx.createMediaElementSource(sound);node.connect(s.ctx.destination);node.connect(s.dest);sound.addEventListener('ended',()=>node.disconnect(),{once:true})}
